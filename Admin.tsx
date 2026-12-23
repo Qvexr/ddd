@@ -29,10 +29,14 @@ import {
   validateImageUrl,
 } from './urls.ts';
 
+import WebsiteStudio from './WebsiteStudio.tsx';
+
 interface AdminProps {
   onNavigateHome: () => void;
   onOpenPublishedAlbum: (slug: string) => void;
   onArchiveChanged: () => void;
+  onStudioChanged?: () => void;
+  hasSpotifyBar?: boolean;
 }
 
 function Thumb({ src, alt }: { src: string; alt: string }) {
@@ -40,7 +44,7 @@ function Thumb({ src, alt }: { src: string; alt: string }) {
   useEffect(() => setFailed(false), [src]);
   if (!src || !isSafeHttpUrl(src) || failed) {
     return (
-      <div className="flex h-16 w-20 shrink-0 items-center justify-center border border-[#999] bg-[#e9e7e0] text-[10px] text-[#555]">
+      <div className="flex h-16 w-20 shrink-0 items-center justify-center border border-[#023e8a]/50 bg-[#ade8f4]/35 text-[10px] text-[#023e8a]/75">
         {!src ? 'none' : 'broken'}
       </div>
     );
@@ -51,7 +55,7 @@ function Thumb({ src, alt }: { src: string; alt: string }) {
       alt={alt}
       loading="lazy"
       onError={() => setFailed(true)}
-      className="h-16 w-20 shrink-0 border border-[#999] bg-[#e9e7e0] object-cover"
+      className="h-16 w-20 shrink-0 border border-[#023e8a]/50 bg-[#ade8f4]/35 object-cover"
     />
   );
 }
@@ -60,7 +64,10 @@ export default function Admin({
   onNavigateHome,
   onOpenPublishedAlbum,
   onArchiveChanged,
+  onStudioChanged,
+  hasSpotifyBar = false,
 }: AdminProps) {
+  const [activeTab, setActiveTab] = useState<'archive' | 'studio'>('archive');
   const [auth, setAuth] = useState<AuthStatusResponse | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -182,6 +189,7 @@ export default function Admin({
       setAlbums([]);
       setPhotos([]);
       setPreviewMode(false);
+      setActiveTab('archive');
       await checkAuth();
     }
   };
@@ -389,7 +397,7 @@ export default function Admin({
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[#f4f3ef] p-6 text-xs text-[#444]">
+      <div className="min-h-screen bg-[#f2fbfe] p-6 text-xs text-[#023e8a]/75">
         checking session...
       </div>
     );
@@ -397,9 +405,9 @@ export default function Admin({
 
   if (!auth?.authenticated) {
     return (
-      <div className="min-h-screen bg-[#f4f3ef] px-4 py-8 text-[#111]">
-        <div className="mx-auto max-w-sm border border-[#111] bg-[#fff] p-5">
-          <div className="mb-4 flex items-baseline justify-between border-b border-[#111] pb-2">
+      <div className="min-h-screen bg-[#f2fbfe] px-4 py-8 text-[#023e8a]">
+        <div className="mx-auto max-w-sm border-2 border-[#023e8a] bg-[#fff] p-5 shadow-[4px_4px_0_#023e8a]">
+          <div className="mb-4 flex items-baseline justify-between border-b-2 border-[#023e8a] pb-2">
             <h1 className="text-sm font-bold">
               {auth?.needsSetup ? 'sugumwah admin setup' : 'sugumwah admin login'}
             </h1>
@@ -413,7 +421,7 @@ export default function Admin({
           </div>
 
           {auth?.needsSetup && (
-            <p className="mb-3 border border-[#999] bg-[#f4f3ef] p-2 text-[11px] text-[#333]">
+            <p className="mb-3 border border-[#023e8a]/40 bg-[#f2fbfe] p-2 text-[11px] text-[#023e8a]/85">
               No ADMIN_PASSWORD environment secret is set yet. Create the initial password for{' '}
               <strong>{auth.expectedUsername}</strong> below (hashed with PBKDF2-SHA256 in the
               database). Setting ADMIN_PASSWORD in your environment overrides this.
@@ -438,7 +446,7 @@ export default function Admin({
                 onChange={(e) => setLoginUsername(e.target.value)}
                 autoComplete="username"
                 required
-                className="w-full border border-[#111] bg-[#fff] px-2 py-1.5 text-xs"
+                className="w-full border border-[#023e8a] bg-[#fff] px-2 py-1.5 text-xs"
               />
             </div>
 
@@ -453,7 +461,7 @@ export default function Admin({
                 onChange={(e) => setLoginPassword(e.target.value)}
                 autoComplete={auth?.needsSetup ? 'new-password' : 'current-password'}
                 required
-                className="w-full border border-[#111] bg-[#fff] px-2 py-1.5 text-xs"
+                className="w-full border border-[#023e8a] bg-[#fff] px-2 py-1.5 text-xs"
               />
             </div>
 
@@ -469,7 +477,7 @@ export default function Admin({
                   onChange={(e) => setSetupConfirm(e.target.value)}
                   autoComplete="new-password"
                   required
-                  className="w-full border border-[#111] bg-[#fff] px-2 py-1.5 text-xs"
+                  className="w-full border border-[#023e8a] bg-[#fff] px-2 py-1.5 text-xs"
                 />
               </div>
             )}
@@ -477,7 +485,7 @@ export default function Admin({
             <button
               type="submit"
               disabled={authSubmitting}
-              className="w-full border border-[#111] bg-[#111] px-3 py-1.5 text-xs text-[#f4f3ef] disabled:opacity-50"
+              className="w-full border-2 border-[#023e8a] bg-[#023e8a] px-3 py-1.5 text-xs text-[#f2fbfe] hover:bg-[#00b4d8] hover:text-[#023e8a] disabled:opacity-50"
             >
               {authSubmitting
                 ? 'working...'
@@ -492,34 +500,36 @@ export default function Admin({
   }
 
   return (
-    <div className="min-h-screen bg-[#f4f3ef] pb-16 text-[#111]">
-      <header className="border-b border-[#111] bg-[#fff] px-4 py-3">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2">
+    <div className={`min-h-screen bg-[#f2fbfe] text-[#023e8a] ${hasSpotifyBar ? 'pb-28' : 'pb-16'}`}>
+      <header className="border-b-2 border-[#023e8a] bg-[#ade8f4] px-4 py-3">
+        <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-2">
           <div className="flex items-baseline gap-3">
-            <h1 className="text-sm font-bold">sugumwah admin</h1>
-            <span className="text-[11px] text-[#555]">signed in as {auth.username}</span>
+            <h1 className="text-sm font-bold text-[#023e8a]">sugumwah admin</h1>
+            <span className="text-[11px] text-[#023e8a]/80">signed in as {auth.username}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <button
-              type="button"
-              onClick={() => setPreviewMode((v) => !v)}
-              className={`border border-[#111] px-2.5 py-1 ${
-                previewMode ? 'bg-[#111] text-[#f4f3ef]' : 'bg-[#fff]'
-              }`}
-            >
-              {previewMode ? 'exit preview' : 'preview changes'}
-            </button>
+            {activeTab === 'archive' && (
+              <button
+                type="button"
+                onClick={() => setPreviewMode((v) => !v)}
+                className={`border border-[#023e8a] px-2.5 py-1 ${
+                  previewMode ? 'bg-[#023e8a] text-[#f2fbfe]' : 'bg-[#fff] text-[#023e8a] hover:bg-[#f2fbfe]'
+                }`}
+              >
+                {previewMode ? 'exit preview' : 'preview changes'}
+              </button>
+            )}
             <button
               type="button"
               onClick={onNavigateHome}
-              className="border border-[#111] bg-[#fff] px-2.5 py-1 hover:bg-[#e9e7e0]"
+              className="border border-[#023e8a] bg-[#fff] px-2.5 py-1 text-[#023e8a] hover:bg-[#f2fbfe]"
             >
               view public site
             </button>
             <button
               type="button"
               onClick={handleLogout}
-              className="border border-[#111] bg-[#fff] px-2.5 py-1 hover:bg-[#111] hover:text-[#f4f3ef]"
+              className="border border-[#023e8a] bg-[#fff] px-2.5 py-1 text-[#023e8a] hover:bg-[#023e8a] hover:text-[#f2fbfe]"
             >
               logout
             </button>
@@ -527,9 +537,48 @@ export default function Admin({
         </div>
       </header>
 
+      <nav
+        aria-label="Admin sections"
+        className="border-b-2 border-[#023e8a] bg-[#d4f4fb] px-4"
+      >
+        <div className="mx-auto flex max-w-[1520px] items-center gap-1 pt-2 text-xs">
+          <button
+            type="button"
+            onClick={() => setActiveTab('archive')}
+            className={`border-2 border-b-0 border-[#023e8a] px-3.5 py-1.5 font-semibold ${
+              activeTab === 'archive'
+                ? 'bg-[#f2fbfe] text-[#023e8a]'
+                : 'bg-[#ade8f4]/70 text-[#023e8a]/75 hover:bg-[#ade8f4]'
+            }`}
+          >
+            Archive Manager
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('studio')}
+            className={`border-2 border-b-0 border-[#023e8a] px-3.5 py-1.5 font-semibold ${
+              activeTab === 'studio'
+                ? 'bg-[#f2fbfe] text-[#023e8a]'
+                : 'bg-[#ade8f4]/70 text-[#023e8a]/75 hover:bg-[#ade8f4]'
+            }`}
+          >
+            Website Studio
+          </button>
+        </div>
+      </nav>
+
+      {activeTab === 'studio' ? (
+        <main className="mx-auto max-w-[1580px] px-3 py-4">
+          <WebsiteStudio
+            albums={albums.filter((a) => a.published)}
+            spotifyEmbedUrl={savedSpotifyEmbed}
+            onPublishedChange={() => onStudioChanged?.()}
+          />
+        </main>
+      ) : (
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-5">
         {statusMessage && (
-          <div className="border border-[#111] bg-[#eef7ee] p-2.5 text-xs text-[#143d14]">
+          <div className="border border-[#023e8a] bg-[#eef7ee] p-2.5 text-xs text-[#143d14]">
             {statusMessage}
           </div>
         )}
@@ -552,8 +601,8 @@ export default function Admin({
         )}
 
         {confirmDelete && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111]/60 p-4">
-            <div className="w-full max-w-sm border border-[#111] bg-[#fff] p-4 text-xs">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#023e8a]/60 p-4">
+            <div className="w-full max-w-sm border border-[#023e8a] bg-[#fff] p-4 text-xs">
               <p className="font-bold">confirm deletion</p>
               <p className="mt-2 break-all text-[#333]">
                 permanently delete {confirmDelete.type}{' '}
@@ -564,7 +613,7 @@ export default function Admin({
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(null)}
-                  className="border border-[#111] px-3 py-1"
+                  className="border border-[#023e8a] px-3 py-1"
                 >
                   cancel
                 </button>
@@ -583,8 +632,8 @@ export default function Admin({
         {dataLoading && <p className="text-xs text-[#555]">refreshing data...</p>}
 
         {previewMode && (
-          <section className="space-y-4 border-2 border-[#111] bg-[#f4f3ef] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#111] pb-2">
+          <section className="space-y-4 border-2 border-[#023e8a] bg-[#f2fbfe] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#023e8a] pb-2">
               <span className="text-xs font-bold">
                 preview mode (shows drafts &amp; published items)
               </span>
@@ -604,11 +653,11 @@ export default function Admin({
                   onClick={() => setSelectedAlbumId(a.id)}
                   className={`border p-1.5 text-left text-xs ${
                     a.id === selectedAlbumId
-                      ? 'border-[#111] bg-[#e2dfd7]'
+                      ? 'border-[#023e8a] bg-[#ade8f4]/60'
                       : 'border-[#999] bg-[#fff]'
                   }`}
                 >
-                  <div className="aspect-[4/3] w-full overflow-hidden border border-[#ccc] bg-[#e9e7e0]">
+                  <div className="aspect-[4/3] w-full overflow-hidden border border-[#023e8a]/35 bg-[#ade8f4]/30">
                     {a.coverUrl && isSafeHttpUrl(a.coverUrl) ? (
                       <img
                         src={a.coverUrl}
@@ -622,8 +671,8 @@ export default function Admin({
                     )}
                   </div>
                   <div className="mt-1 truncate font-bold">{a.title}</div>
-                  <div className="text-[10px] text-[#555]">
-                    {a.published ? 'published' : 'draft'} &middot; {a.photoCount} photos
+                  <div className="text-[10px] text-[#023e8a]/75">
+                    {a.published ? 'published' : 'draft'}, {a.photoCount} photos
                   </div>
                 </button>
               ))}
@@ -637,8 +686,8 @@ export default function Admin({
                       key={cat}
                       type="button"
                       onClick={() => setPreviewCategory(cat)}
-                      className={`border border-[#111] px-2.5 py-1 text-xs ${
-                        previewCategory === cat ? 'bg-[#111] text-[#f4f3ef]' : 'bg-[#fff]'
+                      className={`border border-[#023e8a] px-2.5 py-1 text-xs ${
+                        previewCategory === cat ? 'bg-[#023e8a] text-[#f2fbfe]' : 'bg-[#fff]'
                       }`}
                     >
                       {cat}
@@ -687,8 +736,8 @@ export default function Admin({
         )}
 
         {/* Spotify Settings */}
-        <section className="border border-[#111] bg-[#fff] p-4">
-          <h2 className="mb-2 text-xs font-bold uppercase">Spotify playlist URL</h2>
+        <section className="border-2 border-[#023e8a] bg-[#fff] p-4">
+          <h2 className="mb-2 text-xs font-bold text-[#023e8a]">Spotify playlist URL</h2>
           <form onSubmit={handleSaveSpotify} className="space-y-2">
             <div className="flex flex-col gap-2 sm:flex-row">
               <input
@@ -696,11 +745,11 @@ export default function Admin({
                 value={spotifyInput}
                 onChange={(e) => setSpotifyInput(e.target.value)}
                 placeholder="https://open.spotify.com/playlist/..."
-                className="flex-1 border border-[#111] px-2 py-1.5 text-xs"
+                className="flex-1 border border-[#023e8a] px-2 py-1.5 text-xs text-[#023e8a]"
               />
               <button
                 type="submit"
-                className="border border-[#111] bg-[#111] px-3 py-1.5 text-xs text-[#f4f3ef]"
+                className="border border-[#023e8a] bg-[#023e8a] px-3 py-1.5 text-xs text-[#f2fbfe] hover:bg-[#00b4d8] hover:text-[#023e8a]"
               >
                 save playlist
               </button>
@@ -718,7 +767,7 @@ export default function Admin({
                     setErrorMessage(err instanceof Error ? err.message : 'Clear failed.');
                   }
                 }}
-                className="border border-[#111] px-3 py-1.5 text-xs"
+                className="border border-[#023e8a] px-3 py-1.5 text-xs"
               >
                 clear
               </button>
@@ -742,12 +791,12 @@ export default function Admin({
         </section>
 
         {/* Albums Management */}
-        <section className="border border-[#111] bg-[#fff] p-4">
-          <h2 className="mb-3 text-xs font-bold uppercase">Albums ({albums.length})</h2>
+        <section className="border-2 border-[#023e8a] bg-[#fff] p-4">
+          <h2 className="mb-3 text-xs font-bold text-[#023e8a]">Albums ({albums.length})</h2>
 
           <form
             onSubmit={handleCreateAlbum}
-            className="mb-4 grid grid-cols-1 gap-2 border-b border-[#ccc] pb-4 md:grid-cols-12"
+            className="mb-4 grid grid-cols-1 gap-2 border-b border-[#ade8f4] pb-4 md:grid-cols-12"
           >
             <input
               type="text"
@@ -755,14 +804,14 @@ export default function Admin({
               onChange={(e) => setNewAlbumTitle(e.target.value)}
               placeholder="new album title"
               required
-              className="border border-[#111] px-2 py-1.5 text-xs md:col-span-4"
+              className="border border-[#023e8a] px-2 py-1.5 text-xs md:col-span-4"
             />
             <input
               type="url"
               value={newAlbumCover}
               onChange={(e) => setNewAlbumCover(e.target.value)}
               placeholder="cover image URL (direct https://...)"
-              className="border border-[#111] px-2 py-1.5 text-xs md:col-span-5"
+              className="border border-[#023e8a] px-2 py-1.5 text-xs md:col-span-5"
             />
             <label className="flex items-center gap-1.5 text-xs md:col-span-1">
               <input
@@ -774,7 +823,7 @@ export default function Admin({
             </label>
             <button
               type="submit"
-              className="border border-[#111] bg-[#111] px-3 py-1.5 text-xs text-[#f4f3ef] md:col-span-2"
+              className="border border-[#023e8a] bg-[#023e8a] px-3 py-1.5 text-xs text-[#f2fbfe] md:col-span-2"
             >
               create album
             </button>
@@ -797,7 +846,7 @@ export default function Admin({
                   <div
                     key={album.id}
                     className={`border p-2.5 text-xs ${
-                      isSelected ? 'border-[#111] bg-[#f4f3ef]' : 'border-[#ccc] bg-[#fff]'
+                      isSelected ? 'border-[#023e8a] bg-[#f2fbfe]' : 'border-[#023e8a]/35 bg-[#fff]'
                     }`}
                   >
                     {isEditing ? (
@@ -808,14 +857,14 @@ export default function Admin({
                             value={editAlbumTitle}
                             onChange={(e) => setEditAlbumTitle(e.target.value)}
                             placeholder="album title"
-                            className="border border-[#111] bg-[#fff] px-2 py-1 text-xs"
+                            className="border border-[#023e8a] bg-[#fff] px-2 py-1 text-xs"
                           />
                           <input
                             type="url"
                             value={editAlbumCover}
                             onChange={(e) => setEditAlbumCover(e.target.value)}
                             placeholder="cover image URL"
-                            className="border border-[#111] bg-[#fff] px-2 py-1 text-xs"
+                            className="border border-[#023e8a] bg-[#fff] px-2 py-1 text-xs"
                           />
                         </div>
                         {editCoverCheck && !editCoverCheck.valid && (
@@ -828,14 +877,14 @@ export default function Admin({
                           <button
                             type="button"
                             onClick={() => handleSaveAlbumEdit(album.id)}
-                            className="border border-[#111] bg-[#111] px-2.5 py-1 text-xs text-[#f4f3ef]"
+                            className="border border-[#023e8a] bg-[#023e8a] px-2.5 py-1 text-xs text-[#f2fbfe]"
                           >
                             save
                           </button>
                           <button
                             type="button"
                             onClick={() => setEditingAlbumId(null)}
-                            className="border border-[#111] bg-[#fff] px-2.5 py-1 text-xs"
+                            className="border border-[#023e8a] bg-[#fff] px-2.5 py-1 text-xs"
                           >
                             cancel
                           </button>
@@ -847,9 +896,9 @@ export default function Admin({
                           <Thumb src={album.coverUrl} alt={album.title} />
                           <div className="min-w-0">
                             <div className="truncate font-bold">{album.title}</div>
-                            <div className="text-[11px] text-[#555]">
-                              {album.published ? 'published' : 'draft'} &middot; DIGICAM:{' '}
-                              {album.digicamCount} &middot; PHONE: {album.phoneCount}
+                            <div className="text-[11px] text-[#023e8a]/80">
+                              {album.published ? 'published' : 'draft'}, DIGICAM{' '}
+                              {album.digicamCount}, PHONE {album.phoneCount}
                             </div>
                             <div className="truncate text-[10px] text-[#777]">
                               /album/{album.slug}
@@ -861,7 +910,7 @@ export default function Admin({
                             type="button"
                             onClick={() => handleMoveAlbum(index, -1)}
                             disabled={index === 0}
-                            className="border border-[#111] bg-[#fff] px-2 py-1 disabled:opacity-30"
+                            className="border border-[#023e8a] bg-[#fff] px-2 py-1 disabled:opacity-30"
                           >
                             up
                           </button>
@@ -869,21 +918,21 @@ export default function Admin({
                             type="button"
                             onClick={() => handleMoveAlbum(index, 1)}
                             disabled={index === albums.length - 1}
-                            className="border border-[#111] bg-[#fff] px-2 py-1 disabled:opacity-30"
+                            className="border border-[#023e8a] bg-[#fff] px-2 py-1 disabled:opacity-30"
                           >
                             down
                           </button>
                           <button
                             type="button"
                             onClick={() => setSelectedAlbumId(album.id)}
-                            className="border border-[#111] bg-[#fff] px-2 py-1"
+                            className="border border-[#023e8a] bg-[#fff] px-2 py-1"
                           >
                             photos
                           </button>
                           <button
                             type="button"
                             onClick={() => handleTogglePublish(album)}
-                            className="border border-[#111] bg-[#fff] px-2 py-1"
+                            className="border border-[#023e8a] bg-[#fff] px-2 py-1"
                           >
                             {album.published ? 'unpublish' : 'publish'}
                           </button>
@@ -891,7 +940,7 @@ export default function Admin({
                             <button
                               type="button"
                               onClick={() => onOpenPublishedAlbum(album.slug)}
-                              className="border border-[#111] bg-[#fff] px-2 py-1"
+                              className="border border-[#023e8a] bg-[#fff] px-2 py-1"
                             >
                               open
                             </button>
@@ -903,7 +952,7 @@ export default function Admin({
                               setEditAlbumTitle(album.title);
                               setEditAlbumCover(album.coverUrl);
                             }}
-                            className="border border-[#111] bg-[#fff] px-2 py-1"
+                            className="border border-[#023e8a] bg-[#fff] px-2 py-1"
                           >
                             edit
                           </button>
@@ -927,10 +976,10 @@ export default function Admin({
         </section>
 
         {/* Photograph Management */}
-        <section className="border border-[#111] bg-[#fff] p-4">
+        <section className="border-2 border-[#023e8a] bg-[#fff] p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-xs font-bold uppercase">
-              Photographs {selectedAlbum ? `— ${selectedAlbum.title}` : ''}
+            <h2 className="text-xs font-bold text-[#023e8a]">
+              Photographs {selectedAlbum ? `in ${selectedAlbum.title}` : ''}
             </h2>
             <div className="flex gap-1.5">
               {(['DIGICAM', 'PHONE'] as PhotoCategory[]).map((cat) => (
@@ -938,8 +987,8 @@ export default function Admin({
                   key={cat}
                   type="button"
                   onClick={() => setPhotoCategoryFilter(cat)}
-                  className={`border border-[#111] px-2.5 py-1 text-xs ${
-                    photoCategoryFilter === cat ? 'bg-[#111] text-[#f4f3ef]' : 'bg-[#fff]'
+                  className={`border border-[#023e8a] px-2.5 py-1 text-xs ${
+                    photoCategoryFilter === cat ? 'bg-[#023e8a] text-[#f2fbfe]' : 'bg-[#fff]'
                   }`}
                 >
                   {cat}
@@ -954,7 +1003,7 @@ export default function Admin({
             <>
               <form
                 onSubmit={handleAddPhotos}
-                className="mb-4 space-y-2 border-b border-[#ccc] pb-4"
+                className="mb-4 space-y-2 border-b border-[#023e8a]/35 pb-4"
               >
                 <label htmlFor="bulk-urls" className="block text-xs">
                   Add one or multiple image URLs to <strong>{photoCategoryFilter}</strong> (one per
@@ -966,7 +1015,7 @@ export default function Admin({
                   value={bulkUrlsText}
                   onChange={(e) => setBulkUrlsText(e.target.value)}
                   placeholder={'https://example.com/photo-1.jpg\nhttps://example.com/photo-2.webp'}
-                  className="w-full border border-[#111] p-2 text-xs"
+                  className="w-full border border-[#023e8a] p-2 text-xs"
                 />
                 {parsedBulkUrls.length === 1 && (
                   <input
@@ -974,12 +1023,12 @@ export default function Admin({
                     value={singleCaption}
                     onChange={(e) => setSingleCaption(e.target.value)}
                     placeholder="optional caption"
-                    className="w-full border border-[#111] px-2 py-1.5 text-xs"
+                    className="w-full border border-[#023e8a] px-2 py-1.5 text-xs"
                   />
                 )}
 
                 {bulkChecks.length > 0 && (
-                  <div className="space-y-1 border border-[#ccc] bg-[#f4f3ef] p-2 text-[11px]">
+                  <div className="space-y-1 border border-[#023e8a]/35 bg-[#f2fbfe] p-2 text-[11px]">
                     {bulkChecks.map(({ raw, result }, i) => (
                       <div key={i} className="break-all">
                         <span
@@ -994,9 +1043,9 @@ export default function Admin({
                           {!result.valid ? '[INVALID]' : result.warning ? '[WARN]' : '[OK]'}
                         </span>{' '}
                         {raw}
-                        {result.error && <span className="text-[#900]"> — {result.error}</span>}
+                        {result.error && <span className="text-[#900]">: {result.error}</span>}
                         {result.warning && (
-                          <span className="text-[#664400]"> — {result.warning}</span>
+                          <span className="text-[#664400]">: {result.warning}</span>
                         )}
                       </div>
                     ))}
@@ -1005,7 +1054,7 @@ export default function Admin({
 
                 <button
                   type="submit"
-                  className="border border-[#111] bg-[#111] px-3 py-1.5 text-xs text-[#f4f3ef]"
+                  className="border border-[#023e8a] bg-[#023e8a] px-3 py-1.5 text-xs text-[#f2fbfe]"
                 >
                   add {parsedBulkUrls.length || ''} url{parsedBulkUrls.length === 1 ? '' : 's'} to{' '}
                   {photoCategoryFilter}
@@ -1021,14 +1070,14 @@ export default function Admin({
                   {visiblePhotos.map((photo, index) => {
                     const isEditing = editingPhotoId === photo.id;
                     return (
-                      <div key={photo.id} className="border border-[#ccc] p-2 text-xs">
+                      <div key={photo.id} className="border border-[#023e8a]/35 p-2 text-xs">
                         {isEditing ? (
                           <div className="space-y-2">
                             <input
                               type="url"
                               value={editPhotoUrl}
                               onChange={(e) => setEditPhotoUrl(e.target.value)}
-                              className="w-full border border-[#111] px-2 py-1 text-xs"
+                              className="w-full border border-[#023e8a] px-2 py-1 text-xs"
                             />
                             <div className="flex flex-wrap gap-2">
                               <select
@@ -1036,7 +1085,7 @@ export default function Admin({
                                 onChange={(e) =>
                                   setEditPhotoCategory(e.target.value as PhotoCategory)
                                 }
-                                className="border border-[#111] bg-[#fff] px-2 py-1 text-xs"
+                                className="border border-[#023e8a] bg-[#fff] px-2 py-1 text-xs"
                               >
                                 <option value="DIGICAM">DIGICAM</option>
                                 <option value="PHONE">PHONE</option>
@@ -1046,21 +1095,21 @@ export default function Admin({
                                 value={editPhotoCaption}
                                 onChange={(e) => setEditPhotoCaption(e.target.value)}
                                 placeholder="caption"
-                                className="flex-1 border border-[#111] px-2 py-1 text-xs"
+                                className="flex-1 border border-[#023e8a] px-2 py-1 text-xs"
                               />
                             </div>
                             <div className="flex gap-2">
                               <button
                                 type="button"
                                 onClick={() => handleSavePhotoEdit(photo.id)}
-                                className="border border-[#111] bg-[#111] px-2.5 py-1 text-[#f4f3ef]"
+                                className="border border-[#023e8a] bg-[#023e8a] px-2.5 py-1 text-[#f2fbfe]"
                               >
                                 save
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setEditingPhotoId(null)}
-                                className="border border-[#111] px-2.5 py-1"
+                                className="border border-[#023e8a] px-2.5 py-1"
                               >
                                 cancel
                               </button>
@@ -1084,7 +1133,7 @@ export default function Admin({
                                 type="button"
                                 onClick={() => handleMovePhoto(index, -1)}
                                 disabled={index === 0}
-                                className="border border-[#111] px-2 py-1 disabled:opacity-30"
+                                className="border border-[#023e8a] px-2 py-1 disabled:opacity-30"
                               >
                                 up
                               </button>
@@ -1092,7 +1141,7 @@ export default function Admin({
                                 type="button"
                                 onClick={() => handleMovePhoto(index, 1)}
                                 disabled={index === visiblePhotos.length - 1}
-                                className="border border-[#111] px-2 py-1 disabled:opacity-30"
+                                className="border border-[#023e8a] px-2 py-1 disabled:opacity-30"
                               >
                                 down
                               </button>
@@ -1104,7 +1153,7 @@ export default function Admin({
                                   setEditPhotoCategory(photo.category);
                                   setEditPhotoCaption(photo.caption);
                                 }}
-                                className="border border-[#111] px-2 py-1"
+                                className="border border-[#023e8a] px-2 py-1"
                               >
                                 edit
                               </button>
@@ -1133,6 +1182,7 @@ export default function Admin({
           )}
         </section>
       </main>
+      )}
     </div>
   );
 }

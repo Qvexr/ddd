@@ -2,6 +2,8 @@ import type { SpotifyValidationResult, UrlValidationResult } from './types.ts';
 
 const DIRECT_IMAGE_EXT_RE = /\.(avif|bmp|gif|jpe?g|png|svg|webp)(\?.*)?$/i;
 const SPOTIFY_ID_RE = /^[A-Za-z0-9]{15,30}$/;
+const SAFE_DATA_IMAGE_RE = /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+export const MAX_CHAT_IMAGE_DATA_URL_LENGTH = 480_000;
 
 function checkNonDirectHost(parsed: URL): string | null {
   const host = parsed.hostname.toLowerCase();
@@ -135,6 +137,14 @@ export function isSafeHttpUrl(raw: string): boolean {
   }
 }
 
+export function isSafeChatImageUrl(raw: string): boolean {
+  if (!raw) return false;
+  if (raw.startsWith('data:')) {
+    return raw.length <= MAX_CHAT_IMAGE_DATA_URL_LENGTH && SAFE_DATA_IMAGE_RE.test(raw);
+  }
+  return isSafeHttpUrl(raw);
+}
+
 export function parseBulkUrls(input: string): string[] {
   return input
     .split(/[\r\n,]+/)
@@ -197,7 +207,6 @@ export function parseSpotifyPlaylistUrl(raw: string): SpotifyValidationResult {
     }
 
     const parts = parsed.pathname.split('/').filter(Boolean);
-    // Supports /playlist/<id>, /embed/playlist/<id>, /intl-xx/playlist/<id>
     const playlistIdx = parts.indexOf('playlist');
     if (playlistIdx !== -1 && parts[playlistIdx + 1]) {
       const candidate = parts[playlistIdx + 1];
