@@ -1898,9 +1898,11 @@ export default {
 
       return jsonResponse({ error: 'API route not found.' }, 404);
     } catch (err) {
-  console.error('Worker API error:', err);
-  return jsonResponse({
-    error: err instanceof Error ? err.message : String(err),
-    stack: err instanceof Error ? err.stack : null,
-  }, 500);
+      console.error('Worker API error:', err);
+      return jsonResponse({
+        error: err instanceof Error ? err.message : String(err),
+        stack: err instanceof Error ? err.stack : null,
+      }, 500);
+    }
+  }
 }
